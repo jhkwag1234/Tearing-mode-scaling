@@ -1,10 +1,3 @@
-"""
-ka-S 평면 전체에서 Harris sheet tearing mode의 성장률을 계산한다.
-출력 scan_map.json:
-  S, kappa, gamma[iS][ik]          성장률 격자
-  S_line, g_k05, g_k002            고정 파수(ka = 0.5, 0.02)에서의 S 스캔
-  S_max, g_max, k_max              각 S에서 가장 빨리 자라는 모드
-"""
 import json
 import numpy as np
 from scipy.optimize import minimize_scalar
@@ -15,7 +8,6 @@ def estimate(S, k):
     return min(C_FKR*S**-0.6*k**0.4*abs(dp)**0.8, S**(-1/3)*k**(2/3))
 
 def curve(S, kappas, N=2000):
-    """ka = 0.5 근처에서 시작해 이전 해를 초기값으로 양쪽으로 이어 간다."""
     kappas = np.asarray(kappas); g = np.zeros_like(kappas)
     i0 = int(np.argmin(abs(kappas - 0.5)))
     g[i0] = growth_rate(S, kappas[i0], N=N)
@@ -36,7 +28,7 @@ S_line = 10**np.arange(3, 8.01, 0.25)
 g_k05 = [growth_rate(S, 0.5, N=2000) for S in S_line]
 g_k002 = []
 prev = None
-for S in S_line[::-1]:                       # 큰 S(FKR 쪽)에서 시작해 내려온다
+for S in S_line[::-1]:
     g = growth_rate(S, 0.02, N=2000, guess=prev)
     g_k002.append(g); prev = g*1.3
 g_k002 = g_k002[::-1]
