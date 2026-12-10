@@ -1,12 +1,13 @@
-"""발표자료의 결과 그림 (6~11페이지).
-입력: scan_map.json (scan_map.py의 결과), KDEMO 계산값(아래 표)
-출력: fig_r_base.png   ka = 0.5에서 S에 따른 성장률 (기준 확인)
-      fig_r_ka.png     파수에 따른 성장률 (S = 1e6 하나, 가장 빨리 자라는 모드 표시)
-      fig_r_S.png      S에 따른 성장률: 세 가지 경우 (13번 슬라이드의 중심 그림)
-      fig_r_map.png    지수의 지도 (ka-S 평면)
-      fig_r_kg.png     KDEMO: 저항에 따른 성장률
-      fig_r_kd.png     KDEMO: 저항에 따른 층의 폭
-      fig_r_extrap.png 실제 저항까지 외삽한 층의 폭
+"""Harris sheet에서 tearing mode의 성장률과 지수를 그린다 (발표자료 12~14번 슬라이드의 그림).
+
+입력: scan_map.json (scan_map.py의 결과)
+출력: fig_r_base.png   ka = 0.5에서 S에 따른 성장률과 3/5 법칙의 이론식 (12번)
+      fig_r_S.png      S에 따른 성장률: ka = 0.5, ka = 0.02, 가장 빨리 자라는 모드 (13번 왼쪽)
+      fig_r_ka.png     S = 1e6에서 ka에 따른 성장률과 가장 빨리 자라는 모드 (13번 오른쪽)
+      fig_r_map.png    지수의 지도: ka-S 평면에서의 국소 지수 p = dln(gamma)/dln(eta) (14번)
+
+사용법: python plot_results.py [그림을 저장할 폴더]
+실행 순서: tearing1d.py -> scan_map.py -> plot_results.py
 """
 import json, os, sys
 import numpy as np
@@ -94,51 +95,4 @@ ax.set_xticks([0.01, 0.1, 0.5]); ax.set_xticklabels(["0.01", "0.1", "0.5"])
 ax.set_xlabel(r"$ka$   (왼쪽일수록 파장이 길다)"); ax.set_ylabel(r"$S$   (위쪽일수록 저항이 작다)")
 cb = fig.colorbar(cf, ax=ax, pad=0.02, ticks=levels); cb.set_label(r"지수 $p$"); cb.outline.set_visible(False)
 fig.tight_layout(); save(fig, "fig_r_map.png")
-
-# ---------------- 5, 6. KDEMO (M3D-C1) ----------------
-eta = np.array([4.96e-6, 9.92e-6, 1.98e-5, 3.97e-5, 7.94e-5, 1.59e-4])   # Ohm m
-gam = np.array([830., 1320., 2024., 3030., 4414., 6257.])                # 1/s
-dlt = np.array([19.3, 25.7, 33.9, 44.9, 59.0, 76.6])                     # mm
-pg = np.polyfit(np.log(eta), np.log(gam), 1); pd = np.polyfit(np.log(eta), np.log(dlt), 1)
-print("KDEMO exponents: gamma %.4f, delta %.4f" % (pg[0], pd[0]))
-xx = np.array([eta[0]/1.25, eta[-1]*1.25]); mid = np.exp(np.mean(np.log(eta)))
-for name, y, pfit, pref, ylab, lab, ylim in (
-        ("fig_r_kg.png", gam, pg, 0.6, r"성장률 $\gamma$ (s$^{-1}$)", "3/5", (5e2, 1e4)),
-        ("fig_r_kd.png", dlt, pd, 0.4, r"층의 폭 $\delta$ (mm)", "2/5", (13, 110))):
-    fig, ax = plt.subplots(figsize=(4.7, 4.0))
-    ymid = np.exp(np.mean(np.log(y)))
-    ax.plot(xx, 0.72*ymid*(xx/mid)**pref, color=GREY, lw=1.4, ls=(0, (5, 3)))      # 기준 기울기 (보기 쉽게 아래로 옮겨 그림)
-    ax.plot(xx, np.exp(np.polyval(pfit, np.log(xx))), color=BLUE, lw=2.0)
-    ax.plot(eta, y, "o", color=BLUE, ms=8.5, mec="white", mew=1.3, zorder=5)
-    ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlim(3.2e-6, 2.5e-4); ax.set_ylim(*ylim)
-    ax.set_xlabel(r"저항 $\eta$ ($\Omega\,$m)"); ax.set_ylabel(ylab); ax.grid(True, which="major")
-    if name == "fig_r_kd.png": ax.set_yticks([20, 50, 100]); ax.set_yticklabels(["20", "50", "100"]); ax.minorticks_off()
-    ax.text(0.05, 0.93, f"계산값의 지수 {pfit[0]:.2f}", color=INK, fontsize=14, ha="left", va="top", transform=ax.transAxes)
-    ax.text(0.05, 0.82, f"점선: 기울기 {lab} (기준)", color=MUTED, fontsize=12.5, ha="left", va="top", transform=ax.transAxes)
-    fig.tight_layout(); save(fig, name)
-
-# ---------------- 7. 실제 저항까지의 외삽 ----------------
-e_, mp = 1.602176634e-19, 1.67262192e-27
-Te = 2400.0*e_; mi = 2*mp; B_q2 = 6.95*6.76/7.92; eta_sp = 7.7e-9
-rho_s = np.sqrt(mi*Te)/(e_*B_q2)*1e3                                     # mm
-d_fit = lambda x: np.exp(np.polyval(pd, np.log(x))); d_real = d_fit(eta_sp)
-print("rho_s %.3f mm, delta_real %.3f mm, gamma_real %.2f 1/s" % (rho_s, d_real, np.exp(np.polyval(pg, np.log(eta_sp)))))
-print("gamma from lowest point with p = 3/5, 1/2, 1/3:", [round(gam[0]*(eta_sp/eta[0])**p, 1) for p in (0.6, 0.5, 1/3)])
-fig, ax = plt.subplots(figsize=(6.6, 4.5))
-xe = np.logspace(np.log10(eta_sp), np.log10(eta[0]), 50)
-ax.axhspan(0.2, rho_s, color=ORANGE, alpha=0.10, lw=0); ax.axhline(rho_s, color=ORANGE, lw=2)
-ax.plot(xe, d_fit(xe), color=BLUE, lw=2, ls=(0, (5, 3))); ax.plot(eta, d_fit(eta), color=BLUE, lw=2)
-ax.plot(eta, dlt, "o", color=BLUE, ms=8.5, mec="white", mew=1.3, zorder=5)
-ax.plot([eta_sp], [d_real], "o", ms=10, mfc="white", mec=BLUE, mew=2.2, zorder=6)
-ax.axvline(eta_sp, color="#b0b0b0", lw=0.8)
-ax.set_xscale("log"); ax.set_yscale("log"); ax.set_xlim(2.5e-9, 4e-4); ax.set_ylim(0.2, 200)
-ax.set_xlabel(r"저항 $\eta$ ($\Omega\,$m)"); ax.set_ylabel(r"층의 폭 $\delta$ (mm)"); ax.grid(True, which="major")
-ax.set_yticks([1, 10, 100]); ax.set_yticklabels(["1", "10", "100"])
-ax.text(2.4e-5, 15, "계산한 범위", color=INK, fontsize=13.5, ha="left", va="top")
-ax.text(1.6e-7, 9.5, "외삽", color=INK, fontsize=13.5, ha="right", va="bottom")
-ax.text(1.3e-8, d_real*1.02, rf"$\delta\approx{d_real:.1f}$ mm", color=INK, fontsize=13.5, ha="left", va="center")
-ax.text(3.3e-4, rho_s*1.22, rf"이온 음속 반지름 $\rho_s\approx{rho_s:.1f}$ mm", color=INK, fontsize=13, ha="right", va="bottom")
-ax.text(3.3e-4, 0.42, "층이 이보다 얇으면 단일 유체 모형이 맞지 않는다", color=MUTED, fontsize=12, ha="right", va="center")
-ax.text(eta_sp*1.15, 150, "실제 저항\n" + r"($T_e=2.4$ keV)", color=MUTED, fontsize=12.5, ha="left", va="top", linespacing=1.3)
-fig.tight_layout(); save(fig, "fig_r_extrap.png")
 print("ok")
